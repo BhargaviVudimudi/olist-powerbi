@@ -1,0 +1,32 @@
+table DimProduct
+	lineageTag: 7fbb6fe4-7b88-4174-bffc-d78601f43fb0
+
+	column 'Product Key'
+		dataType: string
+		isHidden
+		lineageTag: 8e0c780b-f66a-4797-9ea3-eb892c0dbc6b
+		sourceColumn: Product Key
+
+	column Category
+		dataType: string
+		lineageTag: 27bc3188-7cea-4846-b66c-b652f759266a
+		sourceColumn: Category
+
+	partition DimProduct = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_products_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    TransSource = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\product_category_name_translation.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    TransPromoted = Table.PromoteHeaders(TransSource, [PromoteAllScalars=true]),
+				    Merged = Table.NestedJoin(Promoted, {"product_category_name"}, TransPromoted, {"product_category_name"}, "T", JoinKind.LeftOuter),
+				    Expanded = Table.ExpandTableColumn(Merged, "T", {"product_category_name_english"}, {"Category"}),
+				    Selected = Table.SelectColumns(Expanded,{"product_id","Category"}),
+				    Typed = Table.TransformColumnTypes(Selected,{{"product_id", type text},{"Category", type text}}),
+				    Filled = Table.ReplaceValue(Typed, null, "Unknown", Replacer.ReplaceValue, {"Category"}),
+				    Clean = Table.TransformColumns(Filled,{{"Category", each Text.Proper(Text.Replace(_, "_", " ")), type text}}),
+				    Renamed = Table.RenameColumns(Clean,{{"product_id","Product Key"}})
+				in
+				    Renamed
+

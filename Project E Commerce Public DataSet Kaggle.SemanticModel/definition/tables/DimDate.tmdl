@@ -1,0 +1,61 @@
+table DimDate
+	lineageTag: 02bf2504-4635-4d36-bd62-7db9c2a1ec4d
+	dataCategory: Time
+
+	column Date
+		isUnique
+		lineageTag: 5a611ac1-a044-4a6a-8e1a-bd78393569d2
+		isNameInferred
+		sourceColumn: [Date]
+
+	column Year
+		lineageTag: 619f7857-f3ba-4d26-aad6-b1c3598f2872
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year]
+
+	column 'Month No'
+		isHidden
+		lineageTag: 41c955cc-efdd-495a-9636-6651807c6358
+		isNameInferred
+		sourceColumn: [Month No]
+
+	column Month
+		lineageTag: 76fa52be-ec34-433d-834a-0a181f30b33b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month]
+		sortByColumn: 'Month No'
+
+	column 'Year Month'
+		lineageTag: 27a3e6f4-ebc4-4b6a-91d3-529a689377f7
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year Month]
+
+	column Quarter
+		lineageTag: 3b9a43ec-4703-4030-aa60-440eeac50411
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Quarter]
+
+	column 'Year Label' = FORMAT( DimDate[Date], "0000" )
+		dataType: string
+		lineageTag: 18676725-a0c1-4f19-a792-1d25b478620f
+		sortByColumn: Year
+
+	partition DimDate = calculated
+		mode: import
+		source =
+				VAR MinDate = MIN( FactOrders[Order Date] )
+				VAR MaxDate = MAX( FactOrders[Order Date] )
+				RETURN
+				ADDCOLUMNS(
+				    CALENDAR( DATE( YEAR(MinDate), 1, 1 ), DATE( YEAR(MaxDate), 12, 31 ) ),
+				    "Year", YEAR([Date]),
+				    "Month No", MONTH([Date]),
+				    "Month", FORMAT([Date], "MMM"),
+				    "Year Month", FORMAT([Date], "YYYY-MM"),
+				    "Quarter", "Q" & QUARTER([Date])
+				)
+

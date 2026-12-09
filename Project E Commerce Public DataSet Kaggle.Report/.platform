@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "Project E Commerce Public DataSet Kaggle"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "0111d7ec-4de2-40d6-97ee-3d68e7f8beeb"
+  }
+}

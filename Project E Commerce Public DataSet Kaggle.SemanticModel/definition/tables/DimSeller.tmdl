@@ -1,0 +1,26 @@
+table DimSeller
+	lineageTag: bcc395cd-f143-4463-8be3-1e4e6b320a3e
+
+	column 'Seller Key'
+		dataType: string
+		isHidden
+		lineageTag: 6c674862-77e2-4fba-a708-748916037dc6
+		sourceColumn: Seller Key
+
+	column 'Seller State'
+		dataType: string
+		lineageTag: 7dc8de1a-3b1d-45db-984a-fefefdc7d7dd
+		sourceColumn: Seller State
+
+	partition DimSeller = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_sellers_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Selected = Table.SelectColumns(Promoted,{"seller_id","seller_state"}),
+				    Typed = Table.TransformColumnTypes(Selected,{{"seller_id", type text},{"seller_state", type text}}),
+				    Renamed = Table.RenameColumns(Typed,{{"seller_id","Seller Key"},{"seller_state","Seller State"}})
+				in
+				    Renamed
+

@@ -1,0 +1,75 @@
+table FactOrderItems
+	lineageTag: d6305d08-7351-4249-b076-15d9a00bc6ee
+
+	column 'Order ID'
+		dataType: string
+		isHidden
+		lineageTag: e8865963-b76c-4693-bb00-226dc7aa2f5a
+		sourceColumn: Order ID
+
+	column 'Item No'
+		dataType: int64
+		isHidden
+		lineageTag: 5b32baf3-5711-467d-bd73-9e4fa9cce635
+		sourceColumn: Item No
+
+	column 'Product Key'
+		dataType: string
+		isHidden
+		lineageTag: 2a6825f2-50cb-4896-896c-5347f01b7f6f
+		sourceColumn: Product Key
+
+	column 'Seller Key'
+		dataType: string
+		isHidden
+		lineageTag: 0431f41d-8136-4bca-86a0-af4f478bba1f
+		sourceColumn: Seller Key
+
+	column 'Customer Key'
+		dataType: string
+		isHidden
+		lineageTag: 497915d7-122a-43e2-8ea1-710c7221d512
+		sourceColumn: Customer Key
+
+	column 'Order Date'
+		dataType: dateTime
+		isHidden
+		lineageTag: 69972d1d-473b-4343-9982-0721faf52376
+		sourceColumn: Order Date
+
+	column Price
+		dataType: double
+		isHidden
+		lineageTag: 6430913b-9931-45d9-a6c5-72a2907effa0
+		sourceColumn: Price
+
+	column Freight
+		dataType: double
+		isHidden
+		lineageTag: 5cf68ae7-3204-4b56-a305-2df62967f976
+		sourceColumn: Freight
+
+	partition FactOrderItems = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_order_items_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted,{{"order_id", type text},{"order_item_id", Int64.Type},{"product_id", type text},{"seller_id", type text},{"price", type number},{"freight_value", type number}}),
+				    OrdSource = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_orders_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    OrdPromoted = Table.PromoteHeaders(OrdSource, [PromoteAllScalars=true]),
+				    OrdTyped = Table.TransformColumnTypes(OrdPromoted,{{"order_id", type text},{"customer_id", type text},{"order_purchase_timestamp", type datetime}}),
+				    OrdDates = Table.TransformColumns(OrdTyped,{{"order_purchase_timestamp", DateTime.Date, type date}}),
+				    OrdSel = Table.SelectColumns(OrdDates,{"order_id","customer_id","order_purchase_timestamp"}),
+				    CustSource = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_customers_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    CustPromoted = Table.PromoteHeaders(CustSource, [PromoteAllScalars=true]),
+				    CustSel = Table.SelectColumns(CustPromoted,{"customer_id","customer_unique_id"}),
+				    OrdCust = Table.NestedJoin(OrdSel, {"customer_id"}, CustSel, {"customer_id"}, "C", JoinKind.LeftOuter),
+				    OrdCustExp = Table.ExpandTableColumn(OrdCust, "C", {"customer_unique_id"}, {"Customer Key"}),
+				    Merged = Table.NestedJoin(Typed, {"order_id"}, OrdCustExp, {"order_id"}, "O", JoinKind.LeftOuter),
+				    Expanded = Table.ExpandTableColumn(Merged, "O", {"Customer Key","order_purchase_timestamp"}, {"Customer Key","Order Date"}),
+				    Selected = Table.SelectColumns(Expanded,{"order_id","order_item_id","product_id","seller_id","Customer Key","Order Date","price","freight_value"}),
+				    Renamed = Table.RenameColumns(Selected,{{"order_id","Order ID"},{"order_item_id","Item No"},{"product_id","Product Key"},{"seller_id","Seller Key"},{"price","Price"},{"freight_value","Freight"}})
+				in
+				    Renamed
+

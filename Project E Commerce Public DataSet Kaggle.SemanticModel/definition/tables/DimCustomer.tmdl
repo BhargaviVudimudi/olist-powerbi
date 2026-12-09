@@ -1,0 +1,49 @@
+table DimCustomer
+	lineageTag: 66b9d356-aebf-483d-b47d-b7251b5a3773
+
+	column 'Customer Key'
+		dataType: string
+		isHidden
+		lineageTag: cd3b1c4f-6fdf-451c-90b4-d6fe39eb4375
+		sourceColumn: Customer Key
+
+	column City
+		dataType: string
+		lineageTag: 821b11b6-2200-435b-8369-c24e02e4ed54
+		sourceColumn: City
+
+	column State
+		dataType: string
+		lineageTag: 7e8a0c34-f353-4e8f-97fc-0c173608e9ce
+		sourceColumn: State
+
+	column 'Lifetime Orders'
+		dataType: int64
+		isHidden
+		lineageTag: a2081760-c78a-48b6-b10d-7ab06a66a69c
+		summarizeBy: none
+		sourceColumn: Lifetime Orders
+
+	column 'State Name' =
+			SWITCH( DimCustomer[State],
+			"AC","Acre","AL","Alagoas","AP","Amapá","AM","Amazonas","BA","Bahia","CE","Ceará","DF","Distrito Federal","ES","Espírito Santo","GO","Goiás","MA","Maranhão","MT","Mato Grosso","MS","Mato Grosso do Sul","MG","Minas Gerais","PA","Pará","PB","Paraíba","PR","Paraná","PE","Pernambuco","PI","Piauí","RJ","Rio de Janeiro","RN","Rio Grande do Norte","RS","Rio Grande do Sul","RO","Rondônia","RR","Roraima","SC","Santa Catarina","SP","São Paulo","SE","Sergipe","TO","Tocantins",
+			DimCustomer[State] )
+		dataType: string
+		lineageTag: e136e81b-f603-4c52-adfa-d6d5c806602d
+		dataCategory: StateOrProvince
+
+	partition DimCustomer = m
+		mode: import
+		source =
+				let
+				    StateNames = [BR_AC="Acre", BR_AL="Alagoas", BR_AP="Amapá", BR_AM="Amazonas", BR_BA="Bahia", BR_CE="Ceará", BR_DF="Distrito Federal", BR_ES="Espírito Santo", BR_GO="Goiás", BR_MA="Maranhão", BR_MT="Mato Grosso", BR_MS="Mato Grosso do Sul", BR_MG="Minas Gerais", BR_PA="Pará", BR_PB="Paraíba", BR_PR="Paraná", BR_PE="Pernambuco", BR_PI="Piauí", BR_RJ="Rio de Janeiro", BR_RN="Rio Grande do Norte", BR_RS="Rio Grande do Sul", BR_RO="Rondônia", BR_RR="Roraima", BR_SC="Santa Catarina", BR_SP="São Paulo", BR_SE="Sergipe", BR_TO="Tocantins"],
+				    Source = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_customers_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Selected = Table.SelectColumns(Promoted,{"customer_unique_id","customer_city","customer_state"}),
+				    Grouped = Table.Group(Selected, {"customer_unique_id"}, {{"City", each List.First([customer_city]), type text}, {"State", each List.First([customer_state]), type text}, {"Lifetime Orders", each Table.RowCount(_), Int64.Type}}),
+				    AddName = Table.AddColumn(Grouped, "State Name", each Record.FieldOrDefault(StateNames, "BR_" & [State], [State]), type text),
+				    Typed = Table.TransformColumnTypes(AddName,{{"customer_unique_id", type text},{"City", type text},{"State", type text},{"State Name", type text},{"Lifetime Orders", Int64.Type}}),
+				    Renamed = Table.RenameColumns(Typed,{{"customer_unique_id","Customer Key"}})
+				in
+				    Renamed
+

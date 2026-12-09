@@ -1,0 +1,30 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "94a73174f3465c6360d5",
+  "displayName": "Delivery",
+  "displayOption": "FitToPage",
+  "height": 1080,
+  "width": 1920,
+  "visualInteractions": [
+    {
+      "source": "e932bd8bad42905e142a",
+      "target": "91048127fd9df532ae2a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e932bd8bad42905e142a",
+      "target": "8f7a708e23960df30ac3",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e932bd8bad42905e142a",
+      "target": "541997a1fb4a54960a01",
+      "type": "NoFilter"
+    },
+    {
+      "source": "e932bd8bad42905e142a",
+      "target": "53dfc53e920745e96e5b",
+      "type": "NoFilter"
+    }
+  ]
+}

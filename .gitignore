@@ -1,0 +1,12 @@
+# Raw data - download from Kaggle, not committed
+data/*.csv
+
+# Power BI local state and the data cache (16 MB+).
+# The .pbip, .pbix and all TMDL/JSON definition files ARE committed.
+**/.pbi/
+
+# OS / editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/

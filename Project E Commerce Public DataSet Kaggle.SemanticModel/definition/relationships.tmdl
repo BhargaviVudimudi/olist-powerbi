@@ -1,0 +1,24 @@
+relationship DimDate_FactOrders
+	fromColumn: FactOrders.'Order Date'
+	toColumn: DimDate.Date
+
+relationship DimDate_FactOrderItems
+	fromColumn: FactOrderItems.'Order Date'
+	toColumn: DimDate.Date
+
+relationship DimCustomer_FactOrders
+	fromColumn: FactOrders.'Customer Key'
+	toColumn: DimCustomer.'Customer Key'
+
+relationship DimCustomer_FactOrderItems
+	fromColumn: FactOrderItems.'Customer Key'
+	toColumn: DimCustomer.'Customer Key'
+
+relationship DimProduct_FactOrderItems
+	fromColumn: FactOrderItems.'Product Key'
+	toColumn: DimProduct.'Product Key'
+
+relationship DimSeller_FactOrderItems
+	fromColumn: FactOrderItems.'Seller Key'
+	toColumn: DimSeller.'Seller Key'
+

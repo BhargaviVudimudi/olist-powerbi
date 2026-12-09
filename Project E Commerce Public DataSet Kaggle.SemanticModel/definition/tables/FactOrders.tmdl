@@ -1,0 +1,81 @@
+table FactOrders
+	lineageTag: 332aa33b-cabd-47c3-b45e-457efe1a2952
+
+	column 'Order ID'
+		dataType: string
+		isHidden
+		lineageTag: 2c4a1274-4d58-441d-b899-58c0cbf1c574
+		sourceColumn: Order ID
+
+	column 'Customer Key'
+		dataType: string
+		isHidden
+		lineageTag: 60f7638f-77ac-4e11-a3fa-b1ae3ad5bbdd
+		sourceColumn: Customer Key
+
+	column 'Order Status'
+		dataType: string
+		lineageTag: 0cf6ca4b-52d9-4c02-b5a5-8df93277e89d
+		sourceColumn: Order Status
+
+	column 'Order Date'
+		dataType: dateTime
+		lineageTag: 1652f0fe-d6e7-4ad6-9940-4fb4b21f6457
+		sourceColumn: Order Date
+
+	column 'Delivered Date'
+		dataType: dateTime
+		lineageTag: ed2d7b3e-6755-459f-ab82-adb936f500db
+		sourceColumn: Delivered Date
+
+	column 'Estimated Delivery Date'
+		dataType: dateTime
+		lineageTag: 617bddc6-400d-4c15-9318-158fffd48a4a
+		sourceColumn: Estimated Delivery Date
+
+	column 'Review Score'
+		dataType: double
+		isHidden
+		lineageTag: 0fc5d9fa-4132-494b-9ced-7967efe01de6
+		sourceColumn: Review Score
+
+	column 'Delivery Days'
+		dataType: int64
+		isHidden
+		lineageTag: 6d33939e-4150-41d6-9cb4-67b64b46585b
+		summarizeBy: none
+		sourceColumn: Delivery Days
+
+	column 'Is Late'
+		dataType: int64
+		isHidden
+		lineageTag: fddb0fb3-3a6e-4dbd-b257-e5da4f4cf0e7
+		summarizeBy: none
+		sourceColumn: Is Late
+
+	partition FactOrders = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_orders_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    Typed = Table.TransformColumnTypes(Promoted,{{"order_id", type text},{"customer_id", type text},{"order_status", type text},{"order_purchase_timestamp", type datetime},{"order_delivered_customer_date", type datetime},{"order_estimated_delivery_date", type datetime}}),
+				    Dates = Table.TransformColumns(Typed,{{"order_purchase_timestamp", DateTime.Date, type date},{"order_delivered_customer_date", DateTime.Date, type date},{"order_estimated_delivery_date", DateTime.Date, type date}}),
+				    CustSource = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_customers_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    CustPromoted = Table.PromoteHeaders(CustSource, [PromoteAllScalars=true]),
+				    CustSel = Table.SelectColumns(CustPromoted,{"customer_id","customer_unique_id"}),
+				    MergedCust = Table.NestedJoin(Dates, {"customer_id"}, CustSel, {"customer_id"}, "C", JoinKind.LeftOuter),
+				    ExpandedCust = Table.ExpandTableColumn(MergedCust, "C", {"customer_unique_id"}, {"Customer Key"}),
+				    RevSource = Csv.Document(File.Contents("C:\Users\BhargaviVudimudi\Downloads\archive\olist_order_reviews_dataset.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    RevPromoted = Table.PromoteHeaders(RevSource, [PromoteAllScalars=true]),
+				    RevTyped = Table.TransformColumnTypes(RevPromoted,{{"order_id", type text},{"review_score", Int64.Type}}),
+				    RevGrouped = Table.Group(RevTyped, {"order_id"}, {{"Review Score", each List.Average([review_score]), type number}}),
+				    Merged = Table.NestedJoin(ExpandedCust, {"order_id"}, RevGrouped, {"order_id"}, "R", JoinKind.LeftOuter),
+				    Expanded = Table.ExpandTableColumn(Merged, "R", {"Review Score"}, {"Review Score"}),
+				    AddDays = Table.AddColumn(Expanded, "Delivery Days", each if [order_delivered_customer_date] = null then null else Duration.Days([order_delivered_customer_date] - [order_purchase_timestamp]), Int64.Type),
+				    AddLate = Table.AddColumn(AddDays, "Is Late", each if [order_delivered_customer_date] = null then null else (if [order_delivered_customer_date] > [order_estimated_delivery_date] then 1 else 0), Int64.Type),
+				    Selected = Table.SelectColumns(AddLate,{"order_id","Customer Key","order_status","order_purchase_timestamp","order_delivered_customer_date","order_estimated_delivery_date","Review Score","Delivery Days","Is Late"}),
+				    Renamed = Table.RenameColumns(Selected,{{"order_id","Order ID"},{"order_status","Order Status"},{"order_purchase_timestamp","Order Date"},{"order_delivered_customer_date","Delivered Date"},{"order_estimated_delivery_date","Estimated Delivery Date"}})
+				in
+				    Renamed
+

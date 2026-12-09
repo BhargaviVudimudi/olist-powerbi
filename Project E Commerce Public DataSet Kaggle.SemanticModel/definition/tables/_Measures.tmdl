@@ -1,0 +1,150 @@
+table _Measures
+	lineageTag: e97824be-23b5-46fc-88d9-cdffcc356999
+
+	/// Sum of item price, excluding freight.
+	measure 'Total Revenue' = SUM( FactOrderItems[Price] )
+		formatString: "R$"#,0.00
+		displayFolder: Revenue
+		lineageTag: 18b0c4a9-4f28-4247-99b6-284c2a26b7c0
+
+	/// Sum of freight charged on items.
+	measure 'Total Freight' = SUM( FactOrderItems[Freight] )
+		formatString: "R$"#,0.00
+		displayFolder: Revenue
+		lineageTag: 633bd263-032e-43da-9316-28390c7fabb0
+
+	/// Freight as a share of item revenue.
+	measure 'Freight % of Revenue' = DIVIDE( [Total Freight], [Total Revenue] )
+		formatString: 0.0%
+		displayFolder: Revenue
+		lineageTag: 2e2cba33-1ec7-4ac3-a047-7eaaeba0ae65
+
+	/// Count of order item lines.
+	measure 'Items Sold' = COUNTROWS( FactOrderItems )
+		formatString: #,0
+		displayFolder: Revenue
+		lineageTag: 34329430-3def-439f-b3c1-709e85209f29
+
+	/// Orders. FactOrders is one row per order, so a row count is correct and cheaper than DISTINCTCOUNT.
+	measure 'Total Orders' = COUNTROWS( FactOrders )
+		formatString: #,0
+		displayFolder: Revenue
+		lineageTag: fc49a8b1-7091-4ab7-867f-068a441954cf
+
+	/// Revenue divided by distinct orders.
+	measure 'Average Order Value' = DIVIDE( [Total Revenue], [Total Orders] )
+		formatString: "R$"#,0.00
+		displayFolder: Revenue
+		lineageTag: 71848ccd-28c7-4a08-ab53-a9dc45857b9c
+
+	/// Year over year revenue growth.
+	measure 'Revenue YoY %' =
+			VAR Prior = CALCULATE( [Total Revenue], SAMEPERIODLASTYEAR( DimDate[Date] ) )
+			RETURN DIVIDE( [Total Revenue] - Prior, Prior )
+		formatString: 0.0%
+		displayFolder: Revenue
+		lineageTag: 370161c4-aae0-47f0-9461-3400f55d7d47
+
+	/// Month over month revenue growth.
+	measure 'Revenue MoM %' =
+			VAR Prior = CALCULATE( [Total Revenue], DATEADD( DimDate[Date], -1, MONTH ) )
+			RETURN DIVIDE( [Total Revenue] - Prior, Prior )
+		formatString: 0.0%
+		displayFolder: Revenue
+		lineageTag: fa369e57-a301-45d3-aaeb-b4d58c54265b
+
+	/// Average days from purchase to delivery. Uses the Delivery Days column computed at refresh, so the scan stays in the storage engine.
+	measure 'Avg Delivery Days' = AVERAGE( FactOrders[Delivery Days] )
+		formatString: 0.0
+		displayFolder: Delivery
+		lineageTag: 581f3b75-f7a4-42eb-b431-11e1cdb66eda
+
+	/// Delivered orders that arrived after the estimated date.
+	measure 'Late Orders' = SUM( FactOrders[Is Late] )
+		formatString: #,##0
+		displayFolder: Delivery
+		lineageTag: 9878aca0-2893-4a08-88ed-e70b29244b08
+
+	/// Share of delivered orders that met the estimated date.
+	measure 'On-Time Delivery %' =
+			VAR Delivered = COUNT( FactOrders[Is Late] )
+			RETURN DIVIDE( Delivered - [Late Orders], Delivered )
+		formatString: 0.0%
+		displayFolder: Delivery
+		lineageTag: 8ac5491d-05a5-490c-883a-478a592ed119
+
+	/// Average review score at order grain.
+	measure 'Avg Review Score' = AVERAGE( FactOrders[Review Score] )
+		formatString: 0.00
+		displayFolder: Delivery
+		lineageTag: 3a73a32a-721a-437a-929f-0e304811068c
+
+	/// Share of unique customers with more than one order. Uses the real customer key, not the per-order id.
+	measure 'Repeat Customer %' =
+			VAR Repeaters =
+			    COUNTROWS(
+			        FILTER(
+			            VALUES( DimCustomer[Customer Key] ),
+			            CALCULATE( COUNTROWS( FactOrders ) ) > 1
+			        )
+			    )
+			VAR AllCustomers = COUNTROWS( VALUES( DimCustomer[Customer Key] ) )
+			RETURN DIVIDE( Repeaters, AllCustomers )
+		formatString: 0.0%
+		displayFolder: Customer
+		lineageTag: b182d908-4608-4ce2-8d15-27d709649e6d
+
+	/// Share of customers who ever ordered more than once. Lifetime figure: reads a precomputed column, so it is fast but does NOT respond to a date slicer. Use Repeat Customer % when the period matters.
+	measure 'Repeat Customer % (Lifetime)' =
+			DIVIDE(
+			    COUNTROWS( FILTER( DimCustomer, DimCustomer[Lifetime Orders] > 1 ) ),
+			    COUNTROWS( DimCustomer )
+			)
+		formatString: 0.0%
+		displayFolder: Customer
+		lineageTag: 960276e5-35a7-4dac-ad92-f0a355068aa0
+
+	/// Average review score for orders delivered on or before the estimated date. Guards against BLANK being treated as 0, which would pull in undelivered orders.
+	measure 'Avg Review (On Time)' =
+			CALCULATE(
+			    [Avg Review Score],
+			    KEEPFILTERS(
+			        FILTER(
+			            ALL( FactOrders[Is Late] ),
+			            NOT ISBLANK( FactOrders[Is Late] ) && FactOrders[Is Late] = 0
+			        )
+			    )
+			)
+		formatString: 0.00
+		displayFolder: Delivery
+		lineageTag: 3ab78f02-dc92-46f9-8f2b-aaf6ebb7a9ac
+
+	/// Average review score for orders delivered after the estimated date.
+	measure 'Avg Review (Late)' = CALCULATE( [Avg Review Score], FactOrders[Is Late] = 1 )
+		formatString: 0.00
+		displayFolder: Delivery
+		lineageTag: 0b005cce-f76f-4223-8bdc-5c2e9c699ef1
+
+	/// Item revenue belonging to orders that were delivered late.
+	measure 'Revenue at Risk' =
+			CALCULATE(
+			    [Total Revenue],
+			    TREATAS(
+			        CALCULATETABLE( VALUES( FactOrders[Order ID] ), FactOrders[Is Late] = 1 ),
+			        FactOrderItems[Order ID]
+			    )
+			)
+		formatString: "R$"#,##0
+		displayFolder: Revenue
+		lineageTag: a2338110-4e26-4400-89ea-1f2b9e0a47bb
+
+	column _
+		isHidden
+		lineageTag: 77465fd2-46d7-4ddb-9bba-3b2621d26041
+		isNameInferred
+		sourceColumn: [_]
+
+	partition _Measures = calculated
+		mode: import
+		source = ROW("_", "")
+
